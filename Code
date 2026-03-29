@@ -1,0 +1,104 @@
+ORG 0000H
+SJMP MAIN
+ORG 0030H
+MAIN:
+ MOV P2, #00H ; Clear LCD output
+ ACALL LCD_INIT ; Initialize LCD
+LOOP:
+ JB P3.2, LOOP ; Wait for button press (P3.2 = 0 when pressed)
+ ACALL DEBOUNCE ; Debounce the button press
+ ACALL READ_SENSOR_RANGE ; Read the sensor's range value
+ ACALL DISPLAY_LCD ; Display the range value on LCD
+ ACALL WAIT_BUTTON_RELEASE ; Wait for button to be released
+ SJMP LOOP ; Wait for the next button press
+; ---------------------- READ SENSOR RANGE ------------------------
+READ_SENSOR_RANGE:
+ ; Simulate reading the sensor's range value (manually set in Proteus)
+ ; Assume the range value is stored in a register or memory location
+ ; For simulation purposes, let's assume the range value is 50 cm
+ MOV R1, #75 ; Load the range value (e.g., 50 cm)
+ RET
+; ---------------------- LCD FUNCTIONS ------------------------
+LCD_INIT:
+ MOV DPTR, #INIT_COMMANDS
+ ACALL SEND_COMMANDS
+ RET
+SEND_COMMANDS:
+ CLR A
+ MOVC A, @A+DPTR ; Load command from code memory
+ JZ END_COMMANDS ; If command is 00H, end
+ ACALL LCD_COMMAND ; Send command to LCD
+ INC DPTR ; Point to next command
+ SJMP SEND_COMMANDS
+END_COMMANDS:
+ RET
+LCD_COMMAND:
+MOV P2, A ; Send command to LCD data pins
+ CLR P3.0 ; RS = 0 (command mode)
+ CLR P3.1 ; RW = 0 (write mode)
+ SETB P3.2 ; Enable LCD
+ ACALL DELAY ; Wait for LCD to process
+ CLR P3.2 ; Disable LCD
+ RET
+LCD_DATA:
+ MOV P2, A ; Send data to LCD data pins
+ SETB P3.0 ; RS = 1 (data mode)
+ CLR P3.1 ; RW = 0 (write mode)
+ SETB P3.2 ; Enable LCD
+ ACALL DELAY ; Wait for LCD to process
+ CLR P3.2 ; Disable LCD
+ RET
+DISPLAY_LCD:
+ ; Display "Range:"
+ MOV DPTR, #RANGE_STR
+ ACALL SEND_STRING
+ ; Display the range value
+ MOV A, R1 ; Load range value
+ MOV B, #10 ; Divide by 10 to separate digits
+ DIV AB
+ ADD A, #30H ; Convert to ASCII
+ ACALL LCD_DATA ; Display tens digit
+ MOV A, B
+ ADD A, #30H ; Convert to ASCII
+ ACALL LCD_DATA ; Display units digit
+ ; Display "cm"
+ MOV DPTR, #CM_STR
+ ACALL SEND_STRING
+ RET
+SEND_STRING:
+ CLR A
+ MOVC A, @A+DPTR ; Load character from code memory
+ JZ END_STRING ; If character is 00H, end
+ ACALL LCD_DATA ; Send character to LCD
+ INC DPTR ; Point to next character
+ SJMP SEND_STRING
+END_STRING:
+ RET
+; ---------------------- BUTTON DEBOUNCING ------------------------
+DEBOUNCE:
+ ; Wait for button to stabilize (debounce)
+ MOV R2, #255
+DEBOUNCE_LOOP:
+ DJNZ R2, DEBOUNCE_LOOP
+ RET
+; ---------------------- WAIT FOR BUTTON RELEASE ------------------------
+WAIT_BUTTON_RELEASE:
+ JNB P3.2, WAIT_BUTTON_RELEASE ; Wait for button to be released
+ RET
+; ---------------------- DELAYS ------------------------
+DELAY_10US:
+ MOV R3, #2 ; Small delay for 10 microseconds
+D1: DJNZ R3, D1
+ RET
+DELAY:
+ MOV R7, #255 ; Longer delay for LCD operations
+D2: DJNZ R7, D2
+ RET
+; ---------------------- STRINGS AND COMMANDS ------------------------
+INIT_COMMANDS:
+ DB 38H, 0CH, 06H, 01H, 80H, 00H ; LCD Initialization Commands
+RANGE_STR:
+ DB ' Distance:', 0 ; String to display "Distance:"
+CM_STR:
+ DB 'cm', 0 ; String to display "cm"
+END
